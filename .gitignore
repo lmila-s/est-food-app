@@ -1,0 +1,11 @@
+.venv/
+venv/
+.idea/
+__pycache__/
+*.pyc
+.env
+*.sqlite3
+staticfiles/
+node_modules/
+body.json
+.DS_Store
