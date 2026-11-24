@@ -1,0 +1,14 @@
+from django.urls import path, re_path
+
+from . import views
+
+urlpatterns = [
+    path("health/", views.health),
+    path("register/", views.RegisterView.as_view()),
+    path("login/", views.LoginView.as_view()),
+    path("logout/", views.LogoutView.as_view()),
+    path("profile/", views.ProfileView.as_view()),
+    path("users/<int:pk>/", views.ProfileView.as_view()),
+    # любой другой адрес под /api/ — JSON-404, а не HTML-страница Django
+    re_path(r"^.*$", views.api_not_found),
+]
