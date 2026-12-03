@@ -12,6 +12,7 @@ from .models import Product, User
 from .permissions import IsOwner
 from .serializers import LoginSerializer, ProfileSerializer, RecipeSearchSerializer, RegisterSerializer
 from .recommender import suggest_recipes
+from .shopping import build_shopping_list
 
 @api_view(["GET"])
 @permission_classes([AllowAny])
@@ -131,3 +132,22 @@ class RecipeSearchView(APIView):
                 }
             )
         return Response({"found": True, "count": len(recipes), "recipes": recipes})
+class ShoppingListView(APIView):
+    """GET /api/shopping-list/ — список покупок, считается на лету."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        items = build_shopping_list(request.user)
+        if not items:
+            return Response(
+                {"all_in_stock": True, "message": "Всё есть", "count": 0, "items": []}
+            )
+        return Response(
+            {
+                "all_in_stock": False,
+                "message": f"Нужно купить продуктов: {len(items)}",
+                "count": len(items),
+                "items": items,
+            }
+        )
