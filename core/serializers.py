@@ -2,7 +2,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.utils import timezone
 from rest_framework import serializers
 
-from .models import User
+from .models import Product, User
 
 
 class RegisterSerializer(serializers.ModelSerializer):
@@ -54,3 +54,7 @@ class RecipeSearchSerializer(serializers.Serializer):
             "empty": "Список product_ids не должен быть пустым.",
         },
     )
+class ProductSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Product
+        fields = ("id", "name", "expiry_date")

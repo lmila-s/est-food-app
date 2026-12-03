@@ -3,14 +3,14 @@ from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.authtoken.models import Token
 from rest_framework.decorators import api_view, authentication_classes, permission_classes
-from rest_framework.generics import RetrieveUpdateAPIView
+from rest_framework.generics import ListCreateAPIView, RetrieveUpdateAPIView, RetrieveUpdateDestroyAPIView
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .models import Product, User
 from .permissions import IsOwner
-from .serializers import LoginSerializer, ProfileSerializer, RecipeSearchSerializer, RegisterSerializer
+from .serializers import LoginSerializer, ProductSerializer, ProfileSerializer, RecipeSearchSerializer, RegisterSerializer
 from .recommender import suggest_recipes
 from .shopping import build_shopping_list
 
@@ -151,3 +151,26 @@ class ShoppingListView(APIView):
                 "items": items,
             }
         )
+class FridgeListCreateView(ListCreateAPIView):
+    """GET /api/fridge/ — продукты пользователя; POST — добавить продукт."""
+
+    serializer_class = ProductSerializer
+    permission_classes = [IsAuthenticated]
+    pagination_class = None
+
+    def get_queryset(self):
+        return Product.objects.filter(user=self.request.user)
+
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user)
+
+
+class FridgeDetailView(RetrieveUpdateDestroyAPIView):
+    """GET, PATCH, PUT, DELETE /api/fridge/<id>/ — только свои продукты."""
+
+    serializer_class = ProductSerializer
+    permission_classes = [IsAuthenticated]
+    http_method_names = ["get", "patch", "put", "delete", "head", "options"]
+
+    def get_queryset(self):
+        return Product.objects.filter(user=self.request.user)
