@@ -8,10 +8,10 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import User
+from .models import Product, User
 from .permissions import IsOwner
-from .serializers import LoginSerializer, ProfileSerializer, RegisterSerializer
-
+from .serializers import LoginSerializer, ProfileSerializer, RecipeSearchSerializer, RegisterSerializer
+from .recommender import suggest_recipes
 
 @api_view(["GET"])
 @permission_classes([AllowAny])
@@ -80,3 +80,54 @@ class ProfileView(RetrieveUpdateAPIView):
 @authentication_classes([])
 def api_not_found(request, *args, **kwargs):
     return Response({"detail": "Эндпоинт не найден."}, status=404)
+class RecipeSearchView(APIView):
+    """POST /api/recipes/search/ — подбор рецептов по продуктам пользователя."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        serializer = RecipeSearchSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        ids = set(serializer.validated_data["product_ids"])
+
+        products = list(Product.objects.filter(user=request.user, id__in=ids))
+        unknown = sorted(ids - {p.id for p in products})
+        if unknown:
+            return Response(
+                {"product_ids": [f"Продукты не найдены: {unknown}"]},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        suggestions = suggest_recipes(
+            [p.name for p in products],
+            allergies=request.user.allergies,
+            goal=request.user.goal,
+        )
+        recipes = [
+            {
+                "id": s.recipe.id,
+                "title": s.recipe.title,
+                "cooking_time": s.recipe.cooking_time,
+                "difficulty": s.recipe.difficulty,
+                "calories": float(s.recipe.calories),
+                "proteins": float(s.recipe.proteins),
+                "fats": float(s.recipe.fats),
+                "carbs": float(s.recipe.carbs),
+                "steps": [line for line in s.recipe.steps.split("\n") if line],
+                "match_percent": s.percent,
+                "matched": s.matched,
+                "missing": s.missing,
+            }
+            for s in suggestions
+        ]
+
+        if not recipes:
+            return Response(
+                {
+                    "found": False,
+                    "count": 0,
+                    "recipes": [],
+                    "message": "Подходящих рецептов не найдено. Добавьте продукты или проверьте аллергии и цель в профиле.",
+                }
+            )
+        return Response({"found": True, "count": len(recipes), "recipes": recipes})
