@@ -12,5 +12,7 @@ urlpatterns = [
     # любой другой адрес под /api/ — JSON-404, а не HTML-страница Django
     path("recipes/search/", views.RecipeSearchView.as_view()),
     path("shopping-list/", views.ShoppingListView.as_view()),
+    path("fridge/", views.FridgeListCreateView.as_view()),
+    path("fridge/<int:pk>/", views.FridgeDetailView.as_view()),
     re_path(r"^.*$", views.api_not_found),
 ]
