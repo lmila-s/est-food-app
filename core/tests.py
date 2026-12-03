@@ -11,10 +11,10 @@ class SuggestRecipesTests(TestCase):
     def setUpTestData(cls):
         cls.owner = User.objects.create_user("tester", password="Test-pass-12345")
 
-    def make(self, title, minutes, calories, names, proteins=10):
+    def make(self, title, minutes, calories, names, proteins=10, allergens=None):
         recipe = Recipe.objects.create(
             title=title, cooking_time=minutes, calories=calories,
-            proteins=proteins, steps="...",
+            proteins=proteins, steps="...", allergens=allergens or [],
         )
         for name in names:
             product, _ = Product.objects.get_or_create(name=name, user=self.owner)
@@ -42,12 +42,20 @@ class SuggestRecipesTests(TestCase):
         self.make("Пирог с орехами", 30, 300, ["Мука", "Яйца"])
         self.assertEqual(suggest_recipes(["мука", "яйца"], allergies="орехи"), [])
 
+    # Аллерген, указанный только в поле allergens рецепта (как в recipes.json)
+    def test_allergen_from_recipe_field(self):
+        self.make("Паста", 15, 400, ["Макароны", "Фарш"], allergens=["Глютен"])
+        have = ["макароны", "фарш"]
+        self.assertEqual(suggest_recipes(have, allergies="глютен"), [])
+        self.assertEqual(self.titles(suggest_recipes(have, allergies="молоко")), ["Паста"])
+        self.assertEqual(self.titles(suggest_recipes(have)), ["Паста"])
+
     # Критерий 2: порядок 100% -> нехватка 1 -> нехватка 2
     def test_order_by_missing(self):
-        self.make("C: нехватка 2", 1, 300, ["Яйца", "Сахар", "Соль"])
+        self.make("C: нехватка 2", 1, 300, ["Яйца", "Сахар", "Сыр"])
         self.make("B: нехватка 1", 5, 300, ["Яйца", "Молоко", "Сахар"])
         self.make("A: полное", 90, 300, ["Яйца", "Молоко", "Мука"])
-        self.make("D: нехватка 3", 1, 300, ["Сахар", "Соль", "Перец", "Яйца"])
+        self.make("D: нехватка 3", 1, 300, ["Сахар", "Сыр", "Перец", "Яйца"])
 
         res = suggest_recipes(["яйца", "молоко", "мука"])
         self.assertEqual(self.titles(res), ["A: полное", "B: нехватка 1", "C: нехватка 2"])
@@ -56,7 +64,7 @@ class SuggestRecipesTests(TestCase):
     # Критерий 3: при равенстве — быстрее готовятся выше
     def test_tie_sorted_by_time(self):
         self.make("Долгий", 40, 300, ["Яйца", "Сахар"])
-        self.make("Быстрый", 10, 300, ["Яйца", "Соль"])
+        self.make("Быстрый", 10, 300, ["Яйца", "Сыр"])
         res = suggest_recipes(["яйца"])
         self.assertEqual(self.titles(res), ["Быстрый", "Долгий"])
 
@@ -65,6 +73,20 @@ class SuggestRecipesTests(TestCase):
         self.make("Тяжёлый", 10, 800, ["Яйца"])
         res = suggest_recipes(["яйца"], goal="Похудеть")
         self.assertEqual(self.titles(res), ["Лёгкий"])
+
+    # Базовые продукты не считаются нехваткой
+    def test_basic_products_ignored(self):
+        self.make("Яичница", 10, 200,
+                  ["Яйца", "Соль", "Вода", "Масло растительное", "Перец черный"])
+        res = suggest_recipes(["яйца"], max_missing=0)
+        self.assertEqual(self.titles(res), ["Яичница"])
+        self.assertEqual(res[0].missing, [])
+        self.assertEqual(res[0].percent, 100)
+
+    # Рецепт без единого совпадения не возвращается
+    def test_no_match_not_returned(self):
+        self.make("Рис с сыром", 10, 300, ["Рис", "Сыр"])
+        self.assertEqual(suggest_recipes(["яйца"]), [])
 
     # Критерий 4: 30 рецептов — не дольше 2 секунд
     def test_speed_30_recipes(self):

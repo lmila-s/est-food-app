@@ -44,3 +44,13 @@ class ProfileSerializer(serializers.ModelSerializer):
         model = User
         fields = ("id", "username", "email", "goal", "allergies")
         read_only_fields = ("id", "username")
+class RecipeSearchSerializer(serializers.Serializer):
+    product_ids = serializers.ListField(
+        child=serializers.IntegerField(min_value=1),
+        allow_empty=False,
+        max_length=100,
+        error_messages={
+            "required": "Передайте список product_ids.",
+            "empty": "Список product_ids не должен быть пустым.",
+        },
+    )

@@ -1,6 +1,5 @@
 import re
 from dataclasses import dataclass
-from datetime import timedelta  # noqa: F401  (может пригодиться позже)
 
 from django.db.models import Prefetch, Q
 from django.utils import timezone
@@ -21,6 +20,10 @@ GOAL_RULES = [
      lambda r: r.proteins >= GAIN_MIN_PROTEINS),
 ]
 
+# Базовые продукты: считаем, что они есть у всех, и не учитываем при подсчёте
+# совпадений (но при поиске аллергенов они по-прежнему проверяются).
+BASIC_PRODUCTS = {"вода", "соль", "перец черный", "масло растительное"}
+
 
 # ---------------------------------------------------------------------------
 # Работа с названиями: приводим к словам, чтобы «Яйца» == «яйцо», а
@@ -32,6 +35,10 @@ _WORD_RE = re.compile(r"[a-zа-я0-9]+")
 def _tokens(text):
     text = (text or "").lower().replace("ё", "е")
     return [w for w in _WORD_RE.findall(text) if len(w) >= 3]
+
+
+def _is_basic(name):
+    return (name or "").lower().replace("ё", "е").strip() in BASIC_PRODUCTS
 
 
 def _stem(word):
@@ -65,7 +72,8 @@ def _parse_allergens(allergies):
 
 def _has_allergen(texts_tokens, allergens):
     """Строго: срабатывает, если совпало ХОТЯ БЫ ОДНО слово аллергена
-    с названием рецепта или любого ингредиента (лучше лишнее исключить)."""
+    с названием рецепта, любым ингредиентом или полем allergens рецепта
+    (лучше лишнее исключить)."""
     for allergen in allergens:
         for tokens in texts_tokens:
             if any(_tok_match(a, t) for a in allergen for t in tokens):
@@ -93,7 +101,7 @@ class Suggestion:
     @property
     def percent(self):
         total = len(self.matched) + len(self.missing)
-        return round(100 * len(self.matched) / total)
+        return round(100 * len(self.matched) / total) if total else 0
 
 
 def suggest_recipes(products, allergies="", goal="", max_missing=2, limit=None):
@@ -106,6 +114,8 @@ def suggest_recipes(products, allergies="", goal="", max_missing=2, limit=None):
     limit        — сколько рецептов вернуть максимум
 
     Порядок: меньше нехватки -> быстрее готовится -> название.
+    Базовые продукты (вода, соль, перец, масло) в подсчёте не участвуют.
+    Рецепты без единого совпадения в результат не попадают.
     """
     have = [t for t in (_tokens(p) for p in products) if t]
     allergens = _parse_allergens(allergies)
@@ -122,22 +132,30 @@ def suggest_recipes(products, allergies="", goal="", max_missing=2, limit=None):
             continue
         ingredient_tokens = [_tokens(name) for name in ingredients]
 
-        # 2. аллергены — самый строгий фильтр, идёт первым
-        if allergens and _has_allergen([_tokens(recipe.title)] + ingredient_tokens, allergens):
-            continue
+        # 1. аллергены — самый строгий фильтр, идёт первым
+        if allergens:
+            recipe_texts = (
+                [_tokens(recipe.title)]
+                + ingredient_tokens
+                + [_tokens(a) for a in (recipe.allergens or [])]
+            )
+            if _has_allergen(recipe_texts, allergens):
+                continue
 
-        # 3. цель
+        # 2. цель
         if goal_ok and not goal_ok(recipe):
             continue
 
-        # 4. совпадения
+        # 3. совпадения (базовые продукты пропускаем)
         matched, missing = [], []
         for name, tokens in zip(ingredients, ingredient_tokens):
+            if _is_basic(name):
+                continue
             if any(_same_product(tokens, h) for h in have):
                 matched.append(name)
             else:
                 missing.append(name)
-        if len(missing) > max_missing:
+        if not matched or len(missing) > max_missing:
             continue
         result.append(Suggestion(recipe, matched, missing))
 
@@ -146,7 +164,7 @@ def suggest_recipes(products, allergies="", goal="", max_missing=2, limit=None):
 
 
 def suggest_for_user(user, **kwargs):
-    """Подбор по неиспросроченным продуктам пользователя, с его аллергиями и целью."""
+    """Подбор по непросроченным продуктам пользователя, с его аллергиями и целью."""
     today = timezone.localdate()
     names = user.products.filter(
         Q(expiry_date__isnull=True) | Q(expiry_date__gte=today)
