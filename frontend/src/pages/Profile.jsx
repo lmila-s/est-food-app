@@ -24,21 +24,8 @@ export default function Profile() {
   const [token, setToken] = useState(localStorage.getItem('token') || '')
 
   const login = async () => {
-    try {
-      const response = await axios.post('/api/login/', {
-        username: 'gleb',
-        password: 'test'
-      })
-      const receivedToken = response.data.token
-      if (receivedToken) {
-        localStorage.setItem('token', receivedToken)
-        setToken(receivedToken)
-        return receivedToken
-      }
-    } catch (error) {
-      console.error('Ошибка логина:', error)
-      setMessage('Не удалось войти. Проверь логин/пароль.')
-    }
+    // Временная заглушка: в будущем здесь будет редирект на страницу входа
+    setMessage('Вы не авторизованы. Пожалуйста, войдите в систему.')
     return null
   }
 
