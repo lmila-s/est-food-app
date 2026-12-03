@@ -3,7 +3,6 @@ import axios from 'axios'
 import RecipeCard from '../components/RecipeCard'
 
 export default function Recipes() {
-  // Теперь тут хранятся реальные продукты
   const [products, setProducts] = useState([]) 
   const [recipes, setRecipes] = useState([])
   const [loading, setLoading] = useState(false)
@@ -12,7 +11,6 @@ export default function Recipes() {
 
   // ЗАГРУЗКА ПРОДУКТОВ ИЗ ХОЛОДИЛЬНИКА ПРИ ОТКРЫТИИ СТРАНИЦЫ
   useEffect(() => {
-    // Берем токен (если он есть), чтобы сервер понял, чей это холодильник
     const token = localStorage.getItem('token')
     
     if (!token) {
@@ -24,14 +22,13 @@ export default function Recipes() {
       headers: { Authorization: `Token ${token}` }
     })
       .then(response => {
-        // Превращаем полученные данные в формат с галочками
         const fetchedProducts = response.data.map(p => ({
           id: p.id,
           name: p.product_name || p.name, 
           checked: false
         }))
         setProducts(fetchedProducts)
-        setError('') // Убираем ошибку, если загрузка прошла успешно
+        setError('') 
       })
       .catch(err => {
         console.error('Ошибка загрузки холодильника:', err)
@@ -39,7 +36,6 @@ export default function Recipes() {
       })
   }, [])
 
-  // Обработчик чекбоксов
   const toggleProduct = (id) => {
     setProducts(products.map(p => 
       p.id === id ? { ...p, checked: !p.checked } : p
@@ -61,8 +57,11 @@ export default function Recipes() {
         { headers: token ? { Authorization: `Token ${token}` } : {} }
       )
       
-      if (response.data && response.data.results) {
-        setRecipes(response.data.results)
+      // Леонид возвращает данные в поле "recipes", а также флаг "found"
+      if (response.data && response.data.found === false) {
+        setRecipes([])
+      } else if (response.data && response.data.recipes) {
+        setRecipes(response.data.recipes)
       } else if (Array.isArray(response.data)) {
         setRecipes(response.data)
       }
@@ -81,7 +80,6 @@ export default function Recipes() {
       <div className="bg-white p-4 rounded-lg shadow-sm mb-6">
         <h2 className="font-semibold mb-3">Что у вас есть в холодильнике?</h2>
         
-        {/* Если продуктов нет (холодильник пуст) */}
         {products.length === 0 && !error && (
           <p className="text-gray-500 mb-4 text-sm">В холодильнике пока пусто. Добавьте продукты на вкладке «Холодильник».</p>
         )}

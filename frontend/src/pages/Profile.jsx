@@ -24,7 +24,7 @@ export default function Profile() {
   const [token, setToken] = useState(localStorage.getItem('token') || '')
 
   const login = async () => {
-    // Временная заглушка: в будущем здесь будет редирект на страницу входа
+    // TODO: Реализовать редирект на страницу входа, когда она появится
     setMessage('Вы не авторизованы. Пожалуйста, войдите в систему.')
     return null
   }
