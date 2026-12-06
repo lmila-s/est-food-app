@@ -5,77 +5,57 @@ const Fridge = () => {
   const [loading, setLoading] = useState(true);
   const [isAdding, setIsAdding] = useState(false);
   const [newProduct, setNewProduct] = useState({ name: '', expiry_date: '' });
+  
+  // Возможность ввести свой продукт, если его нет в списке
+  const [isCustomInput, setIsCustomInput] = useState(false); 
 
-  const productCatalog = ["Курица", "Рис", "Молоко", "Яйца", "Соль", "Перец"];
+  // ОГРОМНЫЙ СПРАВОЧНИК ПРОДУКТОВ ИЗ ТВОЕГО ДОКУМЕНТА
+  const productCatalog = [
+    // Овощи и зелень
+    "Картофель", "Морковь", "Лук", "Чеснок", "Помидор", "Огурец", 
+    "Перец болгарский", "Капуста", "Кабачок", "Свекла", "Салат листовой",
+    // Фрукты и ягоды
+    "Яблоко", "Банан", "Лимон", "Апельсин",
+    // Мясо и птица
+    "Курица", "Куриная грудка", "Индейка", "Говядина", "Фарш",
+    // Рыба и морепродукты
+    "Рыба", "Лосось", "Креветки",
+    // Молочные продукты и яйца
+    "Молоко", "Сыр", "Творог", "Сметана", "Масло сливочное", "Яйца",
+    // Крупы, макароны и мука
+    "Рис", "Гречка", "Овсянка", "Макароны", "Лапша", "Мука",
+    // Масла, соусы и специи
+    "Масло растительное", "Соль", "Сахар", "Перец черный", "Вода", "Мед", "Соевый соус",
+    // Бобовые
+    "Фасоль", "Горошек зеленый",
+    // Прочее
+    "Орехи", "Изюм", "Хлеб", "Сыр плавленый", "Бульон", "Зелень"
+  ];
 
-  // 1. Загрузка данных с API (GET)
+  // 1. Имитация загрузки данных
   useEffect(() => {
-    fetchProducts();
+    const timer = setTimeout(() => {
+      setLoading(false);
+      setProducts([]); // Пустой холодильник при старте
+    }, 1000); 
+    return () => clearTimeout(timer);
   }, []);
 
-  const fetchProducts = async () => {
-    setLoading(true);
-    try {
-      const response = await fetch('http://127.0.0.1:8000/api/products/');
-      if (response.ok) {
-        const data = await response.json();
-        setProducts(data);
-      } else {
-        console.error("Ошибка сервера:", response.status);
-        setProducts([]);
-      }
-    } catch (error) {
-      console.error("Ошибка сети:", error);
-      setProducts([]);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // 2. Добавление продукта (POST)
-  const handleAddProduct = async (e) => {
+  // 2. Добавление продукта
+  const handleAddProduct = (e) => {
     e.preventDefault();
     if (!newProduct.name) return;
 
-    try {
-      const response = await fetch('http://127.0.0.1:8000/api/products/', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(newProduct)
-      });
-      
-      if (response.ok) {
-        const savedProduct = await response.json();
-        setProducts([...products, savedProduct]);
-      } else {
-        // Если сервер вернул ошибку (например, 401 Unauthorized), 
-        // всё равно добавляем локально, чтобы форма работала для демо
-        alert("Сервер отклонил запрос (возможно, нет авторизации). Добавлено локально.");
-        setProducts([...products, { ...newProduct, id: Date.now() }]);
-      }
-    } catch (error) {
-      console.error("Ошибка сети при добавлении:", error);
-      setProducts([...products, { ...newProduct, id: Date.now() }]);
-    }
-
+    setProducts([...products, { ...newProduct, id: Date.now() }]);
     setNewProduct({ name: '', expiry_date: '' });
+    setIsCustomInput(false); // Сбрасываем режим ввода
     setIsAdding(false);
   };
 
-  // 3. Удаление продукта (DELETE)
-  const handleDelete = async (id) => {
-    try {
-      await fetch(`http://127.0.0.1:8000/api/products/${id}/`, {
-        method: 'DELETE',
-      });
-    } catch (error) {
-      console.error("Ошибка сети при удалении:", error);
-    }
-    // Обновляем список на экране в любом случае
+  // 3. Удаление продукта
+  const handleDelete = (id) => {
     setProducts(products.filter(p => p.id !== id));
   };
-
-  // --- Отрисовка экрана (осталась без изменений) ---
 
   if (loading) {
     return (
@@ -131,24 +111,48 @@ const Fridge = () => {
         </div>
       )}
 
+      {/* Форма добавления */}
       {isAdding && (
         <div style={styles.modalOverlay}>
           <div style={styles.modal}>
             <h3>Добавить продукт</h3>
             <form onSubmit={handleAddProduct}>
+              
               <div style={styles.formGroup}>
-                <label>Продукт из справочника:</label>
-                <select 
-                  style={styles.input}
-                  value={newProduct.name}
-                  onChange={(e) => setNewProduct({...newProduct, name: e.target.value})}
-                  required
+                <label>Продукт:</label>
+                {!isCustomInput ? (
+                  // Большой выпадающий список
+                  <select 
+                    style={styles.input}
+                    value={newProduct.name}
+                    onChange={(e) => setNewProduct({...newProduct, name: e.target.value})}
+                    required
+                  >
+                    <option value="">-- Выберите из списка --</option>
+                    {productCatalog.map(item => (
+                      <option key={item} value={item}>{item}</option>
+                    ))}
+                  </select>
+                ) : (
+                  // Поле для ручного ввода
+                  <input 
+                    type="text" 
+                    placeholder="Введите название"
+                    style={styles.input}
+                    value={newProduct.name}
+                    onChange={(e) => setNewProduct({...newProduct, name: e.target.value})}
+                    required
+                  />
+                )}
+                
+                {/* Кнопка переключения режима */}
+                <button 
+                  type="button" 
+                  onClick={() => setIsCustomInput(!isCustomInput)}
+                  style={{ marginTop: '5px', background: 'none', border: 'none', color: '#3498db', cursor: 'pointer', textAlign: 'left', padding: 0, fontSize: '12px' }}
                 >
-                  <option value="">-- Выберите --</option>
-                  {productCatalog.map(item => (
-                    <option key={item} value={item}>{item}</option>
-                  ))}
-                </select>
+                  {isCustomInput ? "← Выбрать из справочника" : "Нет в списке? Ввести вручную"}
+                </button>
               </div>
               
               <div style={styles.formGroup}>
@@ -173,6 +177,7 @@ const Fridge = () => {
   );
 };
 
+// Стили остаются прежними
 const styles = {
   container: { padding: '20px', maxWidth: '600px', margin: '0 auto', fontFamily: 'Arial' },
   center: { display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: '50px' },
