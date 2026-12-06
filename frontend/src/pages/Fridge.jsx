@@ -5,56 +5,51 @@ const Fridge = () => {
   const [loading, setLoading] = useState(true);
   const [isAdding, setIsAdding] = useState(false);
   const [newProduct, setNewProduct] = useState({ name: '', expiry_date: '' });
-  
-  // Возможность ввести свой продукт, если его нет в списке
   const [isCustomInput, setIsCustomInput] = useState(false); 
 
-  // ОГРОМНЫЙ СПРАВОЧНИК ПРОДУКТОВ ИЗ ТВОЕГО ДОКУМЕНТА
+  // Справочник продуктов
   const productCatalog = [
-    // Овощи и зелень
     "Картофель", "Морковь", "Лук", "Чеснок", "Помидор", "Огурец", 
     "Перец болгарский", "Капуста", "Кабачок", "Свекла", "Салат листовой",
-    // Фрукты и ягоды
     "Яблоко", "Банан", "Лимон", "Апельсин",
-    // Мясо и птица
     "Курица", "Куриная грудка", "Индейка", "Говядина", "Фарш",
-    // Рыба и морепродукты
     "Рыба", "Лосось", "Креветки",
-    // Молочные продукты и яйца
     "Молоко", "Сыр", "Творог", "Сметана", "Масло сливочное", "Яйца",
-    // Крупы, макароны и мука
     "Рис", "Гречка", "Овсянка", "Макароны", "Лапша", "Мука",
-    // Масла, соусы и специи
     "Масло растительное", "Соль", "Сахар", "Перец черный", "Вода", "Мед", "Соевый соус",
-    // Бобовые
     "Фасоль", "Горошек зеленый",
-    // Прочее
     "Орехи", "Изюм", "Хлеб", "Сыр плавленый", "Бульон", "Зелень"
   ];
 
-  // 1. Имитация загрузки данных
+  // Загрузка из памяти при старте
   useEffect(() => {
     const timer = setTimeout(() => {
+      const saved = localStorage.getItem('fridge_products');
+      setProducts(saved ? JSON.parse(saved) : []);
       setLoading(false);
-      setProducts([]); // Пустой холодильник при старте
-    }, 1000); 
+    }, 500); 
     return () => clearTimeout(timer);
   }, []);
 
-  // 2. Добавление продукта
+  // Добавление продукта
   const handleAddProduct = (e) => {
     e.preventDefault();
     if (!newProduct.name) return;
 
-    setProducts([...products, { ...newProduct, id: Date.now() }]);
+    const updatedProducts = [...products, { ...newProduct, id: Date.now() }];
+    setProducts(updatedProducts);
+    localStorage.setItem('fridge_products', JSON.stringify(updatedProducts));
+
     setNewProduct({ name: '', expiry_date: '' });
-    setIsCustomInput(false); // Сбрасываем режим ввода
+    setIsCustomInput(false);
     setIsAdding(false);
   };
 
-  // 3. Удаление продукта
+  // Удаление продукта
   const handleDelete = (id) => {
-    setProducts(products.filter(p => p.id !== id));
+    const updatedProducts = products.filter(p => p.id !== id);
+    setProducts(updatedProducts);
+    localStorage.setItem('fridge_products', JSON.stringify(updatedProducts));
   };
 
   if (loading) {
@@ -73,11 +68,7 @@ const Fridge = () => {
       {products.length === 0 ? (
         <div style={styles.emptyState}>
           <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '20px' }}>
-            <img 
-              src="https://cdn-icons-png.flaticon.com/512/2972/2972463.png" 
-              alt="Пустой холодильник" 
-              style={{ width: '120px' }} 
-            />
+            <img src="https://cdn-icons-png.flaticon.com/512/2972/2972463.png" alt="Пустой холодильник" style={{ width: '120px' }} />
           </div>
           <h3>В холодильнике пусто</h3>
           <p>Самое время добавить продукты!</p>
@@ -99,10 +90,7 @@ const Fridge = () => {
                     Годен до: {product.expiry_date || 'Не указан'}
                   </div>
                 </div>
-                <button 
-                  style={styles.deleteBtn} 
-                  onClick={() => handleDelete(product.id)}
-                >
+                <button style={styles.deleteBtn} onClick={() => handleDelete(product.id)}>
                   Удалить
                 </button>
               </li>
@@ -111,30 +99,27 @@ const Fridge = () => {
         </div>
       )}
 
-      {/* Форма добавления */}
+      {/* Модальное окно добавления */}
       {isAdding && (
         <div style={styles.modalOverlay}>
           <div style={styles.modal}>
             <h3>Добавить продукт</h3>
             <form onSubmit={handleAddProduct}>
-              
               <div style={styles.formGroup}>
                 <label>Продукт:</label>
                 {!isCustomInput ? (
-                  // Большой выпадающий список
                   <select 
                     style={styles.input}
                     value={newProduct.name}
                     onChange={(e) => setNewProduct({...newProduct, name: e.target.value})}
                     required
                   >
-                    <option value="">-- Выберите из списка --</option>
+                    <option value="">-- Выберите --</option>
                     {productCatalog.map(item => (
                       <option key={item} value={item}>{item}</option>
                     ))}
                   </select>
                 ) : (
-                  // Поле для ручного ввода
                   <input 
                     type="text" 
                     placeholder="Введите название"
@@ -144,8 +129,6 @@ const Fridge = () => {
                     required
                   />
                 )}
-                
-                {/* Кнопка переключения режима */}
                 <button 
                   type="button" 
                   onClick={() => setIsCustomInput(!isCustomInput)}
@@ -177,7 +160,6 @@ const Fridge = () => {
   );
 };
 
-// Стили остаются прежними
 const styles = {
   container: { padding: '20px', maxWidth: '600px', margin: '0 auto', fontFamily: 'Arial' },
   center: { display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: '50px' },
