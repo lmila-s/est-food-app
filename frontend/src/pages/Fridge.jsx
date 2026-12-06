@@ -1,48 +1,82 @@
 import React, { useState, useEffect } from 'react';
 
 const Fridge = () => {
-  // Состояния (данные)
-  const [products, setProducts] = useState([]); // Список продуктов
-  const [loading, setLoading] = useState(true); // Анимация загрузки
-  const [isAdding, setIsAdding] = useState(false); // Показывать ли форму
+  const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [isAdding, setIsAdding] = useState(false);
   const [newProduct, setNewProduct] = useState({ name: '', expiry_date: '' });
 
-  // Имитация справочника продуктов для выпадающего списка
   const productCatalog = ["Курица", "Рис", "Молоко", "Яйца", "Соль", "Перец"];
 
-  // 1. Имитация загрузки данных (без API)
+  // 1. Загрузка данных с API (GET)
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setLoading(false);
-      // Оставляем массив пустым, чтобы сработал экран "Пустой холодильник"
-      setProducts([]); 
-    }, 1000); // Имитация задержки сети в 1 секунду (для проверки анимации)
-
-    return () => clearTimeout(timer);
+    fetchProducts();
   }, []);
 
-  // 2. Добавление продукта (локально, без API)
-  const handleAddProduct = (e) => {
+  const fetchProducts = async () => {
+    setLoading(true);
+    try {
+      const response = await fetch('http://127.0.0.1:8000/api/products/');
+      if (response.ok) {
+        const data = await response.json();
+        setProducts(data);
+      } else {
+        console.error("Ошибка сервера:", response.status);
+        setProducts([]);
+      }
+    } catch (error) {
+      console.error("Ошибка сети:", error);
+      setProducts([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // 2. Добавление продукта (POST)
+  const handleAddProduct = async (e) => {
     e.preventDefault();
     if (!newProduct.name) return;
 
-    // Добавляем продукт в локальный стейт
-    setProducts([...products, { ...newProduct, id: Date.now() }]);
-    
-    // Очищаем форму и закрываем её
+    try {
+      const response = await fetch('http://127.0.0.1:8000/api/products/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newProduct)
+      });
+      
+      if (response.ok) {
+        const savedProduct = await response.json();
+        setProducts([...products, savedProduct]);
+      } else {
+        // Если сервер вернул ошибку (например, 401 Unauthorized), 
+        // всё равно добавляем локально, чтобы форма работала для демо
+        alert("Сервер отклонил запрос (возможно, нет авторизации). Добавлено локально.");
+        setProducts([...products, { ...newProduct, id: Date.now() }]);
+      }
+    } catch (error) {
+      console.error("Ошибка сети при добавлении:", error);
+      setProducts([...products, { ...newProduct, id: Date.now() }]);
+    }
+
     setNewProduct({ name: '', expiry_date: '' });
     setIsAdding(false);
   };
 
-  // 3. Удаление продукта (локально, без API)
-  const handleDelete = (id) => {
-    // Удаляем продукт из локального стейта
+  // 3. Удаление продукта (DELETE)
+  const handleDelete = async (id) => {
+    try {
+      await fetch(`http://127.0.0.1:8000/api/products/${id}/`, {
+        method: 'DELETE',
+      });
+    } catch (error) {
+      console.error("Ошибка сети при удалении:", error);
+    }
+    // Обновляем список на экране в любом случае
     setProducts(products.filter(p => p.id !== id));
   };
 
-  // --- Отрисовка экрана ---
+  // --- Отрисовка экрана (осталась без изменений) ---
 
-  // Анимация загрузки
   if (loading) {
     return (
       <div style={styles.center}>
@@ -56,10 +90,8 @@ const Fridge = () => {
     <div style={styles.container}>
       <h2>Мой холодильник</h2>
 
-      {/* Если продуктов нет — показываем иллюстрацию и кнопку */}
       {products.length === 0 ? (
         <div style={styles.emptyState}>
-          {/* Обертка для центрирования картинки */}
           <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '20px' }}>
             <img 
               src="https://cdn-icons-png.flaticon.com/512/2972/2972463.png" 
@@ -74,7 +106,6 @@ const Fridge = () => {
           </button>
         </div>
       ) : (
-        /* Если продукты есть — показываем список */
         <div>
           <button style={styles.primaryBtn} onClick={() => setIsAdding(true)}>
             + Добавить продукт
@@ -100,7 +131,6 @@ const Fridge = () => {
         </div>
       )}
 
-      {/* Модальное окно (форма) для добавления */}
       {isAdding && (
         <div style={styles.modalOverlay}>
           <div style={styles.modal}>
@@ -143,7 +173,6 @@ const Fridge = () => {
   );
 };
 
-// Стили
 const styles = {
   container: { padding: '20px', maxWidth: '600px', margin: '0 auto', fontFamily: 'Arial' },
   center: { display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: '50px' },
@@ -160,7 +189,6 @@ const styles = {
   input: { padding: '8px', marginTop: '5px', border: '1px solid #ccc', borderRadius: '4px' }
 };
 
-// Добавляем анимацию для спиннера
 const styleTag = document.createElement("style");
 styleTag.innerHTML = `@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }`;
 document.head.appendChild(styleTag);
