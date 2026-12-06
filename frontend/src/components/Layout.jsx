@@ -4,6 +4,7 @@ const links = [
   { to: '/', label: 'Главная', end: true },
   { to: '/fridge', label: 'Холодильник' },
   { to: '/recipes', label: 'Рецепты' },
+  { to: '/shopping-list', label: 'Покупки' }, // Добавлена новая кнопка
   { to: '/profile', label: 'Профиль' },
 ]
 
