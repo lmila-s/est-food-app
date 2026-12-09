@@ -1,11 +1,15 @@
 import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom'; // Для ссылки на профиль
 
 const Fridge = () => {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isAdding, setIsAdding] = useState(false);
   const [newProduct, setNewProduct] = useState({ name: '', expiry_date: '' });
-  const [isCustomInput, setIsCustomInput] = useState(false); 
+  const [isCustomInput, setIsCustomInput] = useState(false);
+  
+  // Проверяем, есть ли токен (залогинен ли пользователь)
+  const token = localStorage.getItem('token');
 
   // Справочник продуктов
   const productCatalog = [
@@ -21,15 +25,17 @@ const Fridge = () => {
     "Орехи", "Изюм", "Хлеб", "Сыр плавленый", "Бульон", "Зелень"
   ];
 
-  // Загрузка из памяти при старте
+  // Загрузка из памяти (только если есть токен)
   useEffect(() => {
     const timer = setTimeout(() => {
-      const saved = localStorage.getItem('fridge_products');
-      setProducts(saved ? JSON.parse(saved) : []);
+      if (token) {
+        const saved = localStorage.getItem('fridge_products');
+        setProducts(saved ? JSON.parse(saved) : []);
+      }
       setLoading(false);
     }, 500); 
     return () => clearTimeout(timer);
-  }, []);
+  }, [token]);
 
   // Добавление продукта
   const handleAddProduct = (e) => {
@@ -61,6 +67,27 @@ const Fridge = () => {
     );
   }
 
+  // --- ПРОВЕРКА АВТОРИЗАЦИИ ---
+  // Если токена нет, показываем заглушку
+  if (!token) {
+    return (
+      <div style={styles.container}>
+        <h2>Мой холодильник</h2>
+        <div style={styles.emptyState}>
+          <div style={{ fontSize: '60px', marginBottom: '15px' }}>🔒</div>
+          <h3>Доступ ограничен</h3>
+          <p>Чтобы добавлять продукты в холодильник, вам нужно авторизоваться.</p>
+          <Link to="/profile" style={{ textDecoration: 'none' }}>
+            <button style={styles.primaryBtn}>
+              Перейти в профиль
+            </button>
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  // Если токен есть — показываем обычный холодильник
   return (
     <div style={styles.container}>
       <h2>Мой холодильник</h2>
@@ -165,7 +192,7 @@ const styles = {
   center: { display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: '50px' },
   spinner: { border: '4px solid #f3f3f3', borderTop: '4px solid #3498db', borderRadius: '50%', width: '30px', height: '30px', animation: 'spin 1s linear infinite' },
   emptyState: { textAlign: 'center', padding: '40px 20px', border: '2px dashed #ccc', borderRadius: '10px' },
-  primaryBtn: { padding: '10px 15px', background: '#4CAF50', color: 'white', border: 'none', borderRadius: '5px', cursor: 'pointer', fontSize: '16px' },
+  primaryBtn: { padding: '10px 15px', background: '#4CAF50', color: 'white', border: 'none', borderRadius: '5px', cursor: 'pointer', fontSize: '16px', display: 'inline-block' },
   cancelBtn: { padding: '10px 15px', background: '#ccc', color: '#333', border: 'none', borderRadius: '5px', cursor: 'pointer' },
   list: { listStyle: 'none', padding: 0, marginTop: '20px' },
   listItem: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '15px', background: '#f9f9f9', marginBottom: '10px', borderRadius: '8px', border: '1px solid #eee' },
