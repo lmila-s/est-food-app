@@ -1,11 +1,16 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import axios from 'axios'
 
 export default function Home() {
   const [token, setToken] = useState(localStorage.getItem('token') || '')
+  const [isRegister, setIsRegister] = useState(false) 
+  
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
+  const [email, setEmail] = useState('') 
+  const [agreeToPd, setAgreeToPd] = useState(false) // Новая галочка
+  
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const navigate = useNavigate()
@@ -16,16 +21,11 @@ export default function Home() {
     setLoading(true)
 
     try {
-      const response = await axios.post('/api/login/', {
-        username,
-        password
-      })
-      
+      const response = await axios.post('/api/login/', { username, password })
       const receivedToken = response.data.token
       if (receivedToken) {
         localStorage.setItem('token', receivedToken)
         setToken(receivedToken)
-        // После входа перекидываем на профиль, чтобы человек настроил цели
         navigate('/profile')
       }
     } catch (err) {
@@ -36,17 +36,51 @@ export default function Home() {
     }
   }
 
+  const handleRegister = async (e) => {
+    e.preventDefault()
+    setError('')
+    setLoading(true)
+
+    try {
+      // Передаем agree_to_pd вместе с остальными данными
+      const response = await axios.post('/api/register/', {
+        username,
+        password,
+        email,
+        agree_to_pd: agreeToPd 
+      })
+      
+      const receivedToken = response.data.token
+      if (receivedToken) {
+        localStorage.setItem('token', receivedToken)
+        setToken(receivedToken)
+        navigate('/profile')
+      }
+    } catch (err) {
+      console.error(err)
+      // Если сервер вернул ошибки валидации, выводим первую из них
+      if (err.response && err.response.data) {
+        const errorMessages = Object.values(err.response.data).flat()
+        setError(errorMessages[0] || 'Ошибка регистрации.')
+      } else {
+        setError('Не удалось связаться с сервером.')
+      }
+    } finally {
+      setLoading(false)
+    }
+  }
+
   const handleLogout = () => {
     localStorage.removeItem('token')
     setToken('')
-    // Опционально: можно отправить запрос на /api/logout/
   }
 
-  // ЕСЛИ НЕТ ТОКЕНА - ПОКАЗЫВАЕМ ФОРМУ ВХОДА
   if (!token) {
     return (
       <div className="max-w-md mx-auto mt-10 p-6 bg-white rounded-lg shadow-md">
-        <h1 className="text-2xl font-bold text-center mb-6 text-green-700">Вход в Есть!</h1>
+        <h1 className="text-2xl font-bold text-center mb-6 text-green-700">
+          {isRegister ? 'Регистрация в Есть!' : 'Вход в Есть!'}
+        </h1>
         
         {error && (
           <div className="bg-red-100 text-red-800 p-3 rounded mb-4 text-sm">
@@ -54,7 +88,7 @@ export default function Home() {
           </div>
         )}
 
-        <form onSubmit={handleLogin} className="flex flex-col gap-4">
+        <form onSubmit={isRegister ? handleRegister : handleLogin} className="flex flex-col gap-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Логин</label>
             <input
@@ -67,6 +101,20 @@ export default function Home() {
             />
           </div>
 
+          {isRegister && (
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="w-full border border-gray-300 rounded-lg p-3 focus:ring-green-500 focus:border-green-500"
+                placeholder="Введите email"
+                required
+              />
+            </div>
+          )}
+
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Пароль</label>
             <input
@@ -74,28 +122,47 @@ export default function Home() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="w-full border border-gray-300 rounded-lg p-3 focus:ring-green-500 focus:border-green-500"
-              placeholder="Введите пароль"
+              placeholder={isRegister ? "Минимум 8 символов, не только цифры" : "Введите пароль"}
               required
             />
           </div>
+
+          {/* Галочка согласия для регистрации */}
+          {isRegister && (
+            <label className="flex items-center gap-2 text-sm text-gray-700">
+              <input
+                type="checkbox"
+                checked={agreeToPd}
+                onChange={(e) => setAgreeToPd(e.target.checked)}
+                className="w-4 h-4 text-green-600 rounded"
+                required
+              />
+              Я согласен на обработку персональных данных
+            </label>
+          )}
 
           <button
             type="submit"
             disabled={loading}
             className="w-full bg-green-600 text-white font-semibold py-3 rounded-lg hover:bg-green-700 disabled:opacity-50 mt-2"
           >
-            {loading ? 'Вход...' : 'Войти'}
+            {loading ? 'Подождите...' : (isRegister ? 'Зарегистрироваться' : 'Войти')}
           </button>
         </form>
         
-        <p className="text-center text-sm text-gray-500 mt-4">
-          Нет аккаунта? (Регистрация появится позже)
-        </p>
+        <div className="text-center mt-4">
+          <button 
+            type="button"
+            onClick={() => { setIsRegister(!isRegister); setError(''); }} 
+            className="text-sm text-green-600 hover:text-green-800 underline"
+          >
+            {isRegister ? 'Уже есть аккаунт? Войти' : 'Нет аккаунта? Зарегистрироваться'}
+          </button>
+        </div>
       </div>
     )
   }
 
-  // ЕСЛИ ТОКЕН ЕСТЬ - ПОКАЗЫВАЕМ МЕНЮ
   return (
     <div className="max-w-md mx-auto p-4 mt-10 text-center">
       <h1 className="text-3xl font-bold text-green-700 mb-2">Добро пожаловать!</h1>

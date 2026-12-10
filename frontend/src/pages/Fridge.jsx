@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom'; // Для ссылки на профиль
+import { Link } from 'react-router-dom';
+import axios from 'axios';
 
 const Fridge = () => {
   const [products, setProducts] = useState([]);
@@ -7,8 +8,8 @@ const Fridge = () => {
   const [isAdding, setIsAdding] = useState(false);
   const [newProduct, setNewProduct] = useState({ name: '', expiry_date: '' });
   const [isCustomInput, setIsCustomInput] = useState(false);
+  const [error, setError] = useState('');
   
-  // Проверяем, есть ли токен (залогинен ли пользователь)
   const token = localStorage.getItem('token');
 
   // Справочник продуктов
@@ -25,99 +26,141 @@ const Fridge = () => {
     "Орехи", "Изюм", "Хлеб", "Сыр плавленый", "Бульон", "Зелень"
   ];
 
-  // Загрузка из памяти (только если есть токен)
+  // Загрузка продуктов с сервера
   useEffect(() => {
-    const timer = setTimeout(() => {
-      if (token) {
-        const saved = localStorage.getItem('fridge_products');
-        setProducts(saved ? JSON.parse(saved) : []);
-      }
+    if (!token) {
       setLoading(false);
-    }, 500); 
-    return () => clearTimeout(timer);
+      return;
+    }
+
+    axios.get('/api/fridge/', {
+      headers: { Authorization: `Token ${token}` }
+    })
+      .then(response => {
+        setProducts(response.data);
+        // Сохраняем в localStorage для экрана "Рецепты"
+        localStorage.setItem('fridge_products', JSON.stringify(response.data));
+        setError('');
+      })
+      .catch(err => {
+        console.error('Ошибка загрузки холодильника:', err);
+        setError('Не удалось загрузить ваш холодильник.');
+      })
+      .finally(() => setLoading(false));
   }, [token]);
 
-  // Добавление продукта
-  const handleAddProduct = (e) => {
+  // Добавление продукта на сервер
+  const handleAddProduct = async (e) => {
     e.preventDefault();
     if (!newProduct.name) return;
 
-    const updatedProducts = [...products, { ...newProduct, id: Date.now() }];
-    setProducts(updatedProducts);
-    localStorage.setItem('fridge_products', JSON.stringify(updatedProducts));
+    try {
+      const response = await axios.post('/api/fridge/', 
+        { 
+          name: newProduct.name, 
+          expiry_date: newProduct.expiry_date || null 
+        },
+        { headers: { Authorization: `Token ${token}` } }
+      );
+      
+      const updatedProducts = [...products, response.data];
+      setProducts(updatedProducts);
+      localStorage.setItem('fridge_products', JSON.stringify(updatedProducts));
 
-    setNewProduct({ name: '', expiry_date: '' });
-    setIsCustomInput(false);
-    setIsAdding(false);
+      setNewProduct({ name: '', expiry_date: '' });
+      setIsCustomInput(false);
+      setIsAdding(false);
+      setError('');
+    } catch (err) {
+      console.error('Ошибка добавления:', err);
+      setError('Не удалось добавить продукт. Возможно, он уже есть.');
+    }
   };
 
-  // Удаление продукта
-  const handleDelete = (id) => {
-    const updatedProducts = products.filter(p => p.id !== id);
-    setProducts(updatedProducts);
-    localStorage.setItem('fridge_products', JSON.stringify(updatedProducts));
+  // Удаление продукта с сервера
+  const handleDelete = async (id) => {
+    try {
+      await axios.delete(`/api/fridge/${id}/`, {
+        headers: { Authorization: `Token ${token}` }
+      });
+      
+      const updatedProducts = products.filter(p => p.id !== id);
+      setProducts(updatedProducts);
+      localStorage.setItem('fridge_products', JSON.stringify(updatedProducts));
+    } catch (err) {
+      console.error('Ошибка удаления:', err);
+      setError('Не удалось удалить продукт.');
+    }
   };
 
   if (loading) {
     return (
-      <div style={styles.center}>
-        <div className="spinner" style={styles.spinner}></div>
-        <p>Загрузка холодильника...</p>
+      <div className="flex flex-col items-center justify-center min-h-screen">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-green-600"></div>
+        <p className="mt-4 text-gray-600">Загрузка холодильника...</p>
       </div>
     );
   }
 
-  // --- ПРОВЕРКА АВТОРИЗАЦИИ ---
-  // Если токена нет, показываем заглушку
   if (!token) {
     return (
-      <div style={styles.container}>
-        <h2>Мой холодильник</h2>
-        <div style={styles.emptyState}>
-          <div style={{ fontSize: '60px', marginBottom: '15px' }}>🔒</div>
-          <h3>Доступ ограничен</h3>
-          <p>Чтобы добавлять продукты в холодильник, вам нужно авторизоваться.</p>
-          <Link to="/profile" style={{ textDecoration: 'none' }}>
-            <button style={styles.primaryBtn}>
-              Перейти в профиль
-            </button>
+      <div className="p-5 max-w-md mx-auto text-center mt-10">
+        <h2 className="text-2xl font-bold mb-6">Мой холодильник</h2>
+        <div className="border-2 border-dashed border-gray-300 rounded-lg p-10">
+          <div className="text-6xl mb-4">🔒</div>
+          <h3 className="text-xl font-semibold mb-2">Доступ ограничен</h3>
+          <p className="text-gray-500 mb-6">Чтобы добавлять продукты, нужно авторизоваться.</p>
+          <Link to="/profile" className="bg-green-600 text-white px-6 py-3 rounded-lg hover:bg-green-700">
+            Перейти в профиль
           </Link>
         </div>
       </div>
     );
   }
 
-  // Если токен есть — показываем обычный холодильник
   return (
-    <div style={styles.container}>
-      <h2>Мой холодильник</h2>
+    <div className="p-5 max-w-md mx-auto">
+      <h2 className="text-2xl font-bold mb-6">Мой холодильник</h2>
+
+      {error && (
+        <div className="bg-red-100 text-red-800 p-3 rounded-lg mb-4 text-sm">
+          {error}
+        </div>
+      )}
 
       {products.length === 0 ? (
-        <div style={styles.emptyState}>
-          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '20px' }}>
-            <img src="https://cdn-icons-png.flaticon.com/512/2972/2972463.png" alt="Пустой холодильник" style={{ width: '120px' }} />
-          </div>
-          <h3>В холодильнике пусто</h3>
-          <p>Самое время добавить продукты!</p>
-          <button style={styles.primaryBtn} onClick={() => setIsAdding(true)}>
+        <div className="text-center p-10 border-2 border-dashed border-gray-300 rounded-lg">
+          <div className="text-6xl mb-4">🧊</div>
+          <h3 className="text-xl font-semibold mb-2">В холодильнике пусто</h3>
+          <p className="text-gray-500 mb-6">Самое время добавить продукты!</p>
+          <button 
+            className="bg-green-600 text-white px-6 py-3 rounded-lg hover:bg-green-700"
+            onClick={() => setIsAdding(true)}
+          >
             Добавить продукты
           </button>
         </div>
       ) : (
         <div>
-          <button style={styles.primaryBtn} onClick={() => setIsAdding(true)}>
+          <button 
+            className="bg-green-600 text-white px-6 py-3 rounded-lg hover:bg-green-700 mb-4 w-full font-semibold"
+            onClick={() => setIsAdding(true)}
+          >
             + Добавить продукт
           </button>
-          <ul style={styles.list}>
+          <ul className="flex flex-col gap-3">
             {products.map((product) => (
-              <li key={product.id} style={styles.listItem}>
+              <li key={product.id} className="flex justify-between items-center p-4 bg-white rounded-lg border border-gray-200 shadow-sm">
                 <div>
-                  <strong>{product.name}</strong>
-                  <div style={{ fontSize: '12px', color: '#666' }}>
+                  <strong className="text-gray-800">{product.product_name || product.name}</strong>
+                  <div className="text-xs text-gray-500 mt-1">
                     Годен до: {product.expiry_date || 'Не указан'}
                   </div>
                 </div>
-                <button style={styles.deleteBtn} onClick={() => handleDelete(product.id)}>
+                <button 
+                  className="px-3 py-1 bg-red-500 text-white rounded hover:bg-red-600 text-sm"
+                  onClick={() => handleDelete(product.id)}
+                >
                   Удалить
                 </button>
               </li>
@@ -126,17 +169,16 @@ const Fridge = () => {
         </div>
       )}
 
-      {/* Модальное окно добавления */}
       {isAdding && (
-        <div style={styles.modalOverlay}>
-          <div style={styles.modal}>
-            <h3>Добавить продукт</h3>
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+          <div className="bg-white p-6 rounded-xl w-full max-w-sm">
+            <h3 className="text-xl font-bold mb-4">Добавить продукт</h3>
             <form onSubmit={handleAddProduct}>
-              <div style={styles.formGroup}>
-                <label>Продукт:</label>
+              <div className="mb-4">
+                <label className="block text-sm font-medium text-gray-700 mb-1">Продукт:</label>
                 {!isCustomInput ? (
                   <select 
-                    style={styles.input}
+                    className="w-full border border-gray-300 rounded-lg p-2"
                     value={newProduct.name}
                     onChange={(e) => setNewProduct({...newProduct, name: e.target.value})}
                     required
@@ -150,7 +192,7 @@ const Fridge = () => {
                   <input 
                     type="text" 
                     placeholder="Введите название"
-                    style={styles.input}
+                    className="w-full border border-gray-300 rounded-lg p-2"
                     value={newProduct.name}
                     onChange={(e) => setNewProduct({...newProduct, name: e.target.value})}
                     required
@@ -159,25 +201,33 @@ const Fridge = () => {
                 <button 
                   type="button" 
                   onClick={() => setIsCustomInput(!isCustomInput)}
-                  style={{ marginTop: '5px', background: 'none', border: 'none', color: '#3498db', cursor: 'pointer', textAlign: 'left', padding: 0, fontSize: '12px' }}
+                  className="mt-2 text-xs text-blue-500 hover:underline"
                 >
                   {isCustomInput ? "← Выбрать из справочника" : "Нет в списке? Ввести вручную"}
                 </button>
               </div>
               
-              <div style={styles.formGroup}>
-                <label>Срок годности:</label>
+              <div className="mb-6">
+                <label className="block text-sm font-medium text-gray-700 mb-1">Срок годности:</label>
                 <input 
                   type="date" 
-                  style={styles.input}
+                  className="w-full border border-gray-300 rounded-lg p-2"
                   value={newProduct.expiry_date}
                   onChange={(e) => setNewProduct({...newProduct, expiry_date: e.target.value})}
                 />
               </div>
 
-              <div style={{ display: 'flex', gap: '10px', marginTop: '20px' }}>
-                <button type="submit" style={styles.primaryBtn}>Сохранить</button>
-                <button type="button" style={styles.cancelBtn} onClick={() => setIsAdding(false)}>Отмена</button>
+              <div className="flex gap-3">
+                <button type="submit" className="flex-1 bg-green-600 text-white py-2 rounded-lg hover:bg-green-700 font-semibold">
+                  Сохранить
+                </button>
+                <button 
+                  type="button" 
+                  className="flex-1 bg-gray-200 text-gray-800 py-2 rounded-lg hover:bg-gray-300 font-semibold" 
+                  onClick={() => setIsAdding(false)}
+                >
+                  Отмена
+                </button>
               </div>
             </form>
           </div>
@@ -186,25 +236,5 @@ const Fridge = () => {
     </div>
   );
 };
-
-const styles = {
-  container: { padding: '20px', maxWidth: '600px', margin: '0 auto', fontFamily: 'Arial' },
-  center: { display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: '50px' },
-  spinner: { border: '4px solid #f3f3f3', borderTop: '4px solid #3498db', borderRadius: '50%', width: '30px', height: '30px', animation: 'spin 1s linear infinite' },
-  emptyState: { textAlign: 'center', padding: '40px 20px', border: '2px dashed #ccc', borderRadius: '10px' },
-  primaryBtn: { padding: '10px 15px', background: '#4CAF50', color: 'white', border: 'none', borderRadius: '5px', cursor: 'pointer', fontSize: '16px', display: 'inline-block' },
-  cancelBtn: { padding: '10px 15px', background: '#ccc', color: '#333', border: 'none', borderRadius: '5px', cursor: 'pointer' },
-  list: { listStyle: 'none', padding: 0, marginTop: '20px' },
-  listItem: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '15px', background: '#f9f9f9', marginBottom: '10px', borderRadius: '8px', border: '1px solid #eee' },
-  deleteBtn: { padding: '5px 10px', background: '#ff4d4d', color: 'white', border: 'none', borderRadius: '5px', cursor: 'pointer' },
-  modalOverlay: { position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', justifyContent: 'center', alignItems: 'center' },
-  modal: { background: 'white', padding: '20px', borderRadius: '10px', width: '300px' },
-  formGroup: { marginBottom: '15px', display: 'flex', flexDirection: 'column' },
-  input: { padding: '8px', marginTop: '5px', border: '1px solid #ccc', borderRadius: '4px' }
-};
-
-const styleTag = document.createElement("style");
-styleTag.innerHTML = `@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }`;
-document.head.appendChild(styleTag);
 
 export default Fridge;

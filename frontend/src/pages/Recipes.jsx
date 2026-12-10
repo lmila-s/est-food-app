@@ -9,31 +9,29 @@ export default function Recipes() {
   const [error, setError] = useState('')
   const [searched, setSearched] = useState(false)
 
-  // ЗАГРУЗКА ПРОДУКТОВ ИЗ ХОЛОДИЛЬНИКА ПРИ ОТКРЫТИИ СТРАНИЦЫ
+  // ЗАГРУЗКА ПРОДУКТОВ (БЕРЕМ ИЗ LOCALSTORAGE, ЧТОБЫ НЕ ДЕЛАТЬ ЛИШНИХ ЗАПРОСОВ)
   useEffect(() => {
-    const token = localStorage.getItem('token')
+    const savedFridge = localStorage.getItem('fridge_products');
     
-    if (!token) {
-      setError('Вы не авторизованы, поэтому мы не знаем, что у вас в холодильнике.')
-      return
-    }
-
-    axios.get('/api/fridge/', {
-      headers: { Authorization: `Token ${token}` }
-    })
-      .then(response => {
-        const fetchedProducts = response.data.map(p => ({
+    if (savedFridge) {
+      try {
+        const data = JSON.parse(savedFridge);
+        const fetchedProducts = data.map(p => ({
           id: p.id,
           name: p.product_name || p.name, 
-          checked: false
+          checked: true // <--- ТЕПЕРЬ ГАЛОЧКИ СТОЯТ ПО УМОЛЧАНИЮ
         }))
         setProducts(fetchedProducts)
         setError('') 
-      })
-      .catch(err => {
-        console.error('Ошибка загрузки холодильника:', err)
-        setError('Не удалось загрузить ваш холодильник. Проверьте, работает ли сервер.')
-      })
+      } catch (e) {
+        console.error("Ошибка чтения продуктов из кэша:", e);
+        setError('Не удалось загрузить список продуктов.')
+      }
+    } else {
+      // Если в localStorage пусто, показываем сообщение
+      setError('')
+      setProducts([])
+    }
   }, [])
 
   const toggleProduct = (id) => {
@@ -51,6 +49,12 @@ export default function Recipes() {
     const token = localStorage.getItem('token')
     const selectedIds = products.filter(p => p.checked).map(p => p.id)
 
+    if (selectedIds.length === 0) {
+      setError('Выберите хотя бы один продукт для поиска.')
+      setLoading(false)
+      return;
+    }
+
     try {
       const response = await axios.post('/api/recipes/search/', 
         { product_ids: selectedIds },
@@ -67,7 +71,7 @@ export default function Recipes() {
       }
     } catch (err) {
       console.error(err)
-      setError('Не удалось связаться с сервером. Проверьте подключение к интернету или попробуйте позже.')
+      setError('Не удалось связаться с сервером. Проверьте подключение или попробуйте позже.')
     } finally {
       setLoading(false)
     }
@@ -78,7 +82,8 @@ export default function Recipes() {
       <h1 className="text-2xl font-bold mb-6">Подбор рецептов</h1>
 
       <div className="bg-white p-4 rounded-lg shadow-sm mb-6">
-        <h2 className="font-semibold mb-3">Что у вас есть в холодильнике?</h2>
+        {/* ИЗМЕНЕННЫЙ ЗАГОЛОВОК */}
+        <h2 className="font-semibold mb-3">Выберите продукты для рецепта</h2>
         
         {products.length === 0 && !error && (
           <p className="text-gray-500 mb-4 text-sm">В холодильнике пока пусто. Добавьте продукты на вкладке «Холодильник».</p>
