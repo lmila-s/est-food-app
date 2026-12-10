@@ -2,7 +2,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.utils import timezone
 from rest_framework import serializers
 
-from .models import Product, User
+from .models import Product, User, Ingredient, Recipe
 
 
 class RegisterSerializer(serializers.ModelSerializer):
@@ -58,3 +58,26 @@ class ProductSerializer(serializers.ModelSerializer):
     class Meta:
         model = Product
         fields = ("id", "name", "expiry_date")
+
+class RecipeIngredientSerializer(serializers.ModelSerializer):
+    name = serializers.CharField(source="product.name", read_only=True)
+
+    class Meta:
+        model = Ingredient
+        fields = ("name", "amount", "unit")
+
+
+class RecipeListSerializer(serializers.ModelSerializer):
+    ingredients = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Recipe
+        fields = (
+            "id", "title", "difficulty", "base_portions", "cooking_time",
+            "calories", "proteins", "fats", "carbs",
+            "steps", "suitable_for", "allergens", "ingredients",
+        )
+
+    def get_ingredients(self, obj):
+        items = Ingredient.objects.filter(recipe=obj).select_related("product")
+        return RecipeIngredientSerializer(items, many=True).data

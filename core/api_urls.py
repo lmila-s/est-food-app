@@ -14,5 +14,6 @@ urlpatterns = [
     path("shopping-list/", views.ShoppingListView.as_view()),
     path("fridge/", views.FridgeListCreateView.as_view()),
     path("fridge/<int:pk>/", views.FridgeDetailView.as_view()),
+    path("recipes/", views.RecipeListView.as_view()),
     re_path(r"^.*$", views.api_not_found),
 ]
