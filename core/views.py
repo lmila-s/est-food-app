@@ -1,6 +1,6 @@
 from django.contrib.auth import authenticate
 from django.shortcuts import get_object_or_404
-from rest_framework import status
+from rest_framework import status, generics
 from rest_framework.authtoken.models import Token
 from rest_framework.decorators import api_view, authentication_classes, permission_classes
 from rest_framework.generics import ListCreateAPIView, RetrieveUpdateAPIView, RetrieveUpdateDestroyAPIView
@@ -8,9 +8,9 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import Product, User
+from .models import Product, User, Recipe
 from .permissions import IsOwner
-from .serializers import LoginSerializer, ProductSerializer, ProfileSerializer, RecipeSearchSerializer, RegisterSerializer
+from .serializers import LoginSerializer, ProductSerializer, ProfileSerializer, RecipeSearchSerializer, RegisterSerializer, RecipeListSerializer
 from .recommender import suggest_recipes
 from .shopping import build_shopping_list
 
@@ -174,3 +174,10 @@ class FridgeDetailView(RetrieveUpdateDestroyAPIView):
 
     def get_queryset(self):
         return Product.objects.filter(user=self.request.user)
+
+class RecipeListView(generics.ListAPIView):
+    """GET /api/recipes/ — все рецепты из базы (только для авторизованных)."""
+    permission_classes = [IsAuthenticated]
+    serializer_class = RecipeListSerializer
+    queryset = Recipe.objects.all().order_by("id")
+    pagination_class = None  # отдаём простой массив, без обёртки
