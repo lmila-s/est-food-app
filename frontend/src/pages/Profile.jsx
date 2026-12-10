@@ -23,7 +23,7 @@ export default function Profile() {
   const [message, setMessage] = useState('')
   const [token, setToken] = useState(localStorage.getItem('token') || '')
 
-  // Функция входа/регистрации
+  // Функция входа/регистраци
   const login = async () => {
     try {
       // 1. Пытаемся войти
