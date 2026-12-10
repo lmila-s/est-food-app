@@ -23,11 +23,13 @@ export default function Profile() {
   const [message, setMessage] = useState('')
   const [token, setToken] = useState(localStorage.getItem('token') || '')
 
+  // Функция входа/регистрации
   const login = async () => {
     try {
+      // 1. Пытаемся войти
       const response = await axios.post('/api/login/', {
         username: 'gleb',
-        password: 'test'
+        password: 'test12345' // Сменили пароль на более надежный
       })
       const receivedToken = response.data.token
       if (receivedToken) {
@@ -36,10 +38,26 @@ export default function Profile() {
         return receivedToken
       }
     } catch (error) {
-      console.error('Ошибка логина:', error)
-      setMessage('Не удалось войти. Проверь логин/пароль.')
+      console.log('Вход не удался, пробуем регистрацию...')
+      // 2. Если войти не удалось, пробуем зарегистрироваться
+      try {
+        const regResponse = await axios.post('/api/register/', {
+          username: 'gleb',
+          password: 'test12345',
+          agree_to_pd: true,
+          goal: 'MAINTAIN',
+          allergies: ''
+        })
+        const newToken = regResponse.data.token
+        localStorage.setItem('token', newToken)
+        setToken(newToken)
+        return newToken
+      } catch (regError) {
+        console.error('Ошибка регистрации:', regError)
+        setMessage('Не удалось войти или зарегистрироваться.')
+        return null
+      }
     }
-    return null
   }
 
   useEffect(() => {
@@ -51,7 +69,6 @@ export default function Profile() {
         
         if (response.data.goal) setGoal(response.data.goal)
         
-        // Если сервер вернул строку (например, "milk, nuts"), разбиваем её на массив
         if (response.data.allergies) {
           if (typeof response.data.allergies === 'string') {
             setAllergies(response.data.allergies.split(',').map(s => s.trim()).filter(Boolean))
@@ -63,10 +80,15 @@ export default function Profile() {
       } catch (error) {
         console.error('Ошибка загрузки профиля:', error)
         if (error.response && error.response.status === 401) {
+           // Если токен просрочен или неверен, пробуем войти заново
+           localStorage.removeItem('token')
+           setToken('')
            const newToken = await login()
            if (newToken) fetchProfile(newToken)
+           else setLoading(false)
         } else {
            setMessage('Не удалось загрузить профиль.')
+           setLoading(false)
         }
       } finally {
         setLoading(false)
@@ -96,7 +118,6 @@ export default function Profile() {
     setMessage('')
     
     try {
-      // Превращаем массив ["milk", "nuts"] в строку "milk, nuts"
       const allergiesString = allergies.join(', ')
 
       await axios.patch('/api/profile/', 
