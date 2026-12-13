@@ -133,12 +133,29 @@ class RecipeSearchView(APIView):
             )
         return Response({"found": True, "count": len(recipes), "recipes": recipes})
 class ShoppingListView(APIView):
-    """GET /api/shopping-list/ — список покупок, считается на лету."""
+    """GET /api/shopping-list/?recipe_id=5 — список покупок под рецепт(ы), считается на лету."""
 
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        items = build_shopping_list(request.user)
+        raw = ",".join(request.query_params.getlist("recipe_id"))
+        recipe_ids = None
+        if raw.strip():
+            try:
+                recipe_ids = sorted({int(x) for x in raw.split(",") if x.strip()})
+            except ValueError:
+                return Response(
+                    {"detail": "recipe_id должен быть числом или списком чисел через запятую."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            found = Recipe.objects.filter(id__in=recipe_ids).count()
+            if found != len(recipe_ids):
+                return Response(
+                    {"detail": "Рецепт не найден."},
+                    status=status.HTTP_404_NOT_FOUND,
+                )
+
+        items = build_shopping_list(request.user, recipe_ids)
         if not items:
             return Response(
                 {"all_in_stock": True, "message": "Всё есть", "count": 0, "items": []}
@@ -181,3 +198,9 @@ class RecipeListView(generics.ListAPIView):
     serializer_class = RecipeListSerializer
     queryset = Recipe.objects.all().order_by("id")
     pagination_class = None  # отдаём простой массив, без обёртки
+
+class RecipeDetailView(generics.RetrieveAPIView):
+    """GET /api/recipes/<id>/ — полная информация о рецепте с ингредиентами."""
+    permission_classes = [IsAuthenticated]
+    serializer_class = RecipeListSerializer
+    queryset = Recipe.objects.all()
