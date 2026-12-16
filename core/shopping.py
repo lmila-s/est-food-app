@@ -17,14 +17,7 @@ def _number(value):
     return int(value) if value.is_integer() else round(value, 2)
 
 
-def build_shopping_list(user):
-    """Список покупок: ингредиенты всех рецептов минус продукты из холодильника.
-
-    Ничего не хранится: список считается заново при каждом вызове.
-    Количество продуктов в холодильнике в модели не хранится, поэтому продукт
-    считается имеющимся целиком (по названию). Просроченные продукты и
-    базовые (вода, соль, перец, масло) не учитываются.
-    """
+def build_shopping_list(user, recipe_ids=None):
     today = timezone.localdate()
     fridge_names = user.products.filter(
         Q(expiry_date__isnull=True) | Q(expiry_date__gte=today)
@@ -35,6 +28,9 @@ def build_shopping_list(user):
     ingredients = Ingredient.objects.select_related("product", "recipe").order_by(
         "product__name", "recipe__title"
     )
+    if recipe_ids is not None:
+        ingredients = ingredients.filter(recipe_id__in=recipe_ids)
+
     for ing in ingredients:
         name = ing.product.name
         if _is_basic(name):
