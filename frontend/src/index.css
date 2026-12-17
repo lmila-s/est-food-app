@@ -1,1 +1,199 @@
 @import "tailwindcss";
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
+
+:root{
+  --g50:#f0fdf4;--g100:#dcfce7;--g200:#bbf7d0;--g300:#86efac;
+  --g400:#4ade80;--g500:#22c55e;--g600:#16a34a;--g700:#15803d;--g900:#14532d;
+  --cream:#fbfdf9;--ink:#0f172a;--muted:#64748b;
+  --shadow-sm:0 2px 8px rgba(22,163,74,.08);
+  --shadow-md:0 10px 30px rgba(22,163,74,.14);
+  --shadow-lg:0 24px 60px rgba(22,163,74,.18);
+  --radius:22px;
+}
+*{box-sizing:border-box}
+html,body,#root{min-height:100%}
+body{
+  margin:0;font-family:'Manrope',system-ui,-apple-system,'Segoe UI',sans-serif;
+  color:var(--ink);
+  background:
+    radial-gradient(1100px 600px at 8% -10%, #dcfce7 0%, transparent 55%),
+    radial-gradient(900px 500px at 110% 8%, #d1fae5 0%, transparent 50%),
+    radial-gradient(900px 600px at 50% 120%, #ecfccb 0%, transparent 55%),
+    var(--cream);
+  overflow-x:hidden;
+}
+body::before,body::after{
+  content:'';position:fixed;z-index:-1;border-radius:50%;filter:blur(70px);opacity:.5;pointer-events:none;
+  animation:blob 20s ease-in-out infinite alternate;
+}
+body::before{width:460px;height:460px;top:-140px;left:-140px;
+  background:radial-gradient(circle at 30% 30%, #86efac, #22c55e 60%, transparent 70%)}
+body::after{width:560px;height:560px;bottom:-200px;right:-180px;
+  background:radial-gradient(circle at 70% 70%, #fde68a, #a3e635 55%, transparent 70%);
+  animation-delay:-8s}
+@keyframes blob{0%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(28px,-24px,0) scale(1.08)}100%{transform:translate3d(-22px,22px,0) scale(.96)}}
+
+.fade-in{animation:up .45s ease both}
+@keyframes up{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+
+.glass-card{
+  background:rgba(255,255,255,.72);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border:1px solid rgba(255,255,255,.65);
+  border-radius:var(--radius);
+  box-shadow:var(--shadow-md);
+}
+.hover-lift{transition:transform .25s ease,box-shadow .25s ease}
+.hover-lift:hover{transform:translateY(-4px);box-shadow:var(--shadow-lg)}
+
+.btn-primary{
+  background:linear-gradient(135deg,var(--g500),var(--g700));
+  color:#fff;border-radius:14px;border:none;cursor:pointer;
+  box-shadow:0 8px 20px rgba(22,163,74,.35);
+  transition:transform .2s ease,box-shadow .2s ease,filter .2s ease;
+}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 14px 28px rgba(22,163,74,.45);filter:brightness(1.05)}
+.btn-primary:active{transform:translateY(0) scale(.98)}
+.btn-soft{background:#fff;border:1.5px solid var(--g200);color:var(--g700);border-radius:14px;cursor:pointer;transition:.2s}
+.btn-soft:hover{background:var(--g50);transform:translateY(-1px)}
+
+.section-title{font-size:20px;font-weight:800;letter-spacing:-.02em;margin-bottom:12px}
+
+.spinner{width:34px;height:34px;border-radius:50%;
+  border:4px solid rgba(34,197,94,.2);border-top-color:var(--g600);
+  animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.input{width:100%;padding:12px 14px;border-radius:12px;border:1px solid #dbe5dc;background:#fff;outline:none;transition:.2s;font-family:inherit}
+.input:focus{border-color:var(--g500);box-shadow:0 0 0 4px rgba(34,197,94,.15)}
+input[type="checkbox"],input[type="radio"]{accent-color:var(--g600);cursor:pointer}
+
+/* ===== ШАПКА: на мобилке компактная и сверху, пункты скроллятся ===== */
+.topbar-wrap{
+  position:sticky;top:0;z-index:50;
+  padding:8px 10px;
+  background:rgba(251,253,249,.92);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  border-bottom:1px solid rgba(22,163,74,.12);
+}
+.topbar{
+  max-width:1200px;margin:0 auto;
+  display:flex;flex-direction:column;gap:8px;
+  padding:8px 10px;border-radius:18px;
+  background:rgba(255,255,255,.9);
+  border:1px solid rgba(22,163,74,.16);
+  box-shadow:0 6px 18px rgba(22,163,74,.08);
+}
+.topbar .brand{display:flex;align-items:center;gap:8px;text-decoration:none;color:var(--ink)}
+.topbar .brand .mark{
+  width:32px;height:32px;border-radius:50%;flex-shrink:0;
+  background:linear-gradient(135deg,var(--g400),var(--g700));
+  display:flex;align-items:center;justify-content:center;font-size:16px;
+}
+.topbar .brand h1{font-size:17px;font-weight:800;margin:0;white-space:nowrap}
+.topbar .brand h1 span{color:var(--g600)}
+
+.top-links{
+  display:flex;align-items:center;gap:6px;
+  overflow-x:auto;white-space:nowrap;
+  -webkit-overflow-scrolling:touch;
+  padding-bottom:2px;
+  scrollbar-width:none;
+}
+.top-links::-webkit-scrollbar{display:none}
+.top-links a{
+  display:inline-flex;align-items:center;gap:5px;
+  padding:7px 11px;border-radius:999px;text-decoration:none;
+  color:var(--muted);font-weight:600;font-size:13px;flex-shrink:0;transition:.2s;
+}
+.top-links a:hover{background:rgba(34,197,94,.08);color:var(--g700)}
+.top-links a.active{
+  background:linear-gradient(135deg,var(--g500),var(--g700));
+  color:#fff;
+}
+.top-links a .ico{font-size:14px}
+
+/* ===== HERO: аккуратно на мобилке ===== */
+.hero{
+  position:relative;width:100%;
+  padding:28px 16px 34px;
+  border-radius:24px;
+  background:
+    radial-gradient(700px 320px at 85% 20%, rgba(255,255,255,.25), transparent 60%),
+    linear-gradient(120deg, #22c55e 0%, #16a34a 45%, #15803d 100%);
+  color:#fff;overflow:hidden;
+  margin-bottom:20px;
+}
+.hero-inner{
+  position:relative;z-index:1;
+  display:grid;grid-template-columns:1fr;gap:20px;align-items:center;
+  max-width:1200px;margin:0 auto;
+}
+.hero-title{
+  font-size:28px;line-height:1.08;font-weight:800;letter-spacing:-.02em;
+  margin:0 0 10px;
+}
+.hero-sub{font-size:15px;line-height:1.45;opacity:.95;margin:0 0 16px}
+.hero-cards{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px}
+.hero-stat{
+  background:rgba(255,255,255,.95);color:#14532d;
+  border-radius:14px;padding:10px 12px;
+  box-shadow:0 8px 18px rgba(0,0,0,.08);
+}
+.hero-stat strong{display:block;font-size:16px;font-weight:800}
+.hero-stat span{font-size:11px;color:#64748b}
+.hero-actions{display:flex;flex-wrap:wrap;gap:10px}
+.hero-btn{
+  background:#fff;color:#15803d;font-weight:800;font-size:14px;
+  padding:11px 18px;border-radius:999px;text-decoration:none;border:none;cursor:pointer;
+  box-shadow:0 8px 20px rgba(0,0,0,.12);
+}
+.hero-btn-ghost{
+  background:rgba(255,255,255,.14);color:#fff;border:1.5px solid rgba(255,255,255,.5);
+  font-weight:700;font-size:14px;padding:11px 18px;border-radius:999px;text-decoration:none;
+}
+
+.hero-visual{position:relative;display:flex;justify-content:center}
+.hero-plate{
+  width:min(230px,70vw);aspect-ratio:1/1;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%, rgba(255,255,255,.45), rgba(255,255,255,.08) 60%, transparent 70%);
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:inset 0 0 0 2px rgba(255,255,255,.25);
+}
+.hero-plate .emoji{font-size:96px}
+.hero-badge{display:none}
+
+/* ===== Блоки «О сервисе» ===== */
+.page-container{max-width:1200px;margin:0 auto;padding:0 4px}
+.about-grid{display:grid;grid-template-columns:1fr;gap:12px}
+.about-tile{background:rgba(255,255,255,.78);border:1px solid var(--g100);border-radius:16px;padding:14px;box-shadow:var(--shadow-sm)}
+.about-tile .ico{font-size:22px;margin-bottom:6px}
+.about-tile h3{margin:0 0 4px;font-size:15px;font-weight:700}
+.about-tile p{margin:0;font-size:13px;color:var(--muted);line-height:1.45}
+
+/* ===== Десктоп ===== */
+@media (min-width: 900px){
+  .topbar-wrap{padding:12px 16px}
+  .topbar{flex-direction:row;align-items:center;justify-content:space-between;padding:10px 18px;border-radius:999px}
+  .top-links{gap:4px}
+  .topbar .brand h1{font-size:20px}
+  .top-links a{font-size:14px;padding:8px 12px}
+
+  .hero{padding:48px 32px 56px;border-radius:28px}
+  .hero-inner{grid-template-columns:1.1fr .9fr;gap:28px}
+  .hero-title{font-size:48px}
+  .hero-sub{font-size:18px}
+  .hero-cards{display:flex;flex-wrap:wrap;gap:12px}
+  .hero-stat{min-width:150px}
+  .hero-plate{width:380px}
+  .hero-plate .emoji{font-size:170px}
+  .hero-badge{display:block;position:absolute;background:rgba(15,23,42,.78);color:#fff;padding:8px 14px;border-radius:12px;font-size:13px;font-weight:700}
+  .hero-badge.b1{left:2%;bottom:18%}
+  .hero-badge.b2{right:2%;bottom:30%}
+
+  .about-grid{grid-template-columns:repeat(3,1fr);gap:20px}
+  .section-title{font-size:22px}
+  .cards-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+  .two-col{display:grid;grid-template-columns:1.1fr .9fr;gap:24px;align-items:start}
+  .recipes-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+}
