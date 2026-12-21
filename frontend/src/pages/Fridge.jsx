@@ -41,22 +41,30 @@ const Fridge = () => {
       .finally(() => setLoading(false));
   }, [token]);
 
-  const handleAddProduct = async (e) => {
+    const handleAddProduct = async (e) => {
     e.preventDefault();
-    if (!newProduct.name) return;
-    try {
-      const response = await axios.post('/api/fridge/',
-        { name: newProduct.name, expiry_date: newProduct.expiry_date || null },
-        { headers: { Authorization: `Token ${token}` } });
+    const name = newProduct.name.trim();
+    if (!name) return;
 
-      const updatedProducts = [...products, response.data];
-      setProducts(updatedProducts);
-      localStorage.setItem('fridge_products', JSON.stringify(updatedProducts));
+    // быстрая проверка на экране, до запроса к серверу
+    const norm = (s) => s.trim().toLowerCase().replace(/ё/g, 'е');
+    if (products.some((p) => norm(p.name) === norm(name))) {
+      alert(`Продукт «${name}» уже есть в холодильнике.`);
+      return;
+    }
+
+    const body = { name };
+    if (newProduct.expiry_date) body.expiry_date = newProduct.expiry_date;
+
+    try {
+      const res = await axios.post('/api/fridge/', body, authConfig());
+      setProducts([...products, res.data]);
       setNewProduct({ name: '', expiry_date: '' });
-      setIsCustomInput(false); setIsAdding(false); setError('');
+      setIsCustomInput(false);
+      setIsAdding(false);
     } catch (err) {
-      console.error('Ошибка добавления:', err);
-      setError('Не удалось добавить продукт. Возможно, он уже есть.');
+      const data = err.response && err.response.data;
+      alert(data && data.name ? data.name[0] : 'Не удалось добавить продукт');
     }
   };
 

@@ -59,6 +59,25 @@ class ProductSerializer(serializers.ModelSerializer):
         model = Product
         fields = ("id", "name", "expiry_date")
 
+    def validate_name(self, value):
+        """Один и тот же продукт нельзя добавить в холодильник дважды."""
+        value = " ".join(value.split())
+        wanted = value.lower().replace("ё", "е")
+
+        request = self.context.get("request")
+        if request is None or not request.user.is_authenticated:
+            return value
+
+        others = Product.objects.filter(user=request.user)
+        if self.instance is not None:  # при редактировании не считаем сам продукт
+            others = others.exclude(pk=self.instance.pk)
+        for existing in others.values_list("name", flat=True):
+            if " ".join(existing.split()).lower().replace("ё", "е") == wanted:
+                raise serializers.ValidationError(
+                    f"Продукт «{value}» уже есть в холодильнике."
+                )
+        return value
+
 class RecipeIngredientSerializer(serializers.ModelSerializer):
     name = serializers.CharField(source="product.name", read_only=True)
 
